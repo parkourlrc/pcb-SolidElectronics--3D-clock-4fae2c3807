@@ -35,15 +35,24 @@
 
 // Clock config
 #define TIMEZONE "EST5EDT,M3.2.0,M11.1.0"   // This is a "proleptic format" timezone spec for small systems without a TZ database
-#define DIGITS 2
-#define PIXELS_PER_SEGMENT 1
-#define COLON_PIXELS 1
-//#define COLONS_BLINK
+#define DIGITS 4
+#define PIXELS_PER_SEGMENT 2
+#define COLON_PIXELS 2
+#define COLONS_BLINK
 #define NUM_LEDS COLON_PIXELS + (7 * PIXELS_PER_SEGMENT * DIGITS)
 #define DATA_PIN D2 // GPIO4
 
 #define USE_RANDOM_COLORS
 #define DEFAULT_COLOR COLOR_PURPLE
+
+// Light sensor config
+#define LDR_PIN A0
+#define MIN_BRIGHTNESS 2
+#define MAX_BRIGHTNESS 128
+#define LDR_MIN_INPUT 0
+#define LDR_MAX_INPUT 800
+#define LDR_SAMPLES 10
+#define LDR_UPDATE_INTERVAL 200
 
 char deviceName[40];
 Adafruit_NeoPixel pixels(NUM_LEDS, DATA_PIN, NEO_GRBW + NEO_KHZ800);
@@ -58,6 +67,35 @@ char ntp_server3[64];
 // Declare functions
 void timeSyncCallback(bool from_sntp);
 uint32_t getRandomColor();
+
+// ---------------------------------------- Ambient Light Functions ----------------------------------------
+
+// Read LDR and calculate appropriate brightness
+uint8_t getAutoBrightness() {
+  uint32_t total = 0;
+  
+  // Take multiple samples and average them to reduce noise
+  for (int i = 0; i < LDR_SAMPLES; i++) {
+    total += analogRead(LDR_PIN);
+    delay(2);  // Small delay between samples
+  }
+  
+  uint16_t avgValue = total / LDR_SAMPLES;
+  
+  // ESP8266 ADC is 10-bit (0-1023)
+  // Map the ADC value to brightness range
+  // Lower light = lower ADC value = lower brightness
+  // Higher light = higher ADC value = higher brightness
+  avgValue = constrain(avgValue, LDR_MIN_INPUT, LDR_MAX_INPUT);
+  uint8_t brightness = map(avgValue, LDR_MIN_INPUT, LDR_MAX_INPUT, MIN_BRIGHTNESS, MAX_BRIGHTNESS);
+  
+  // Optional: Add some smoothing to prevent flickering
+  static uint8_t lastBrightness = brightness;
+  brightness = (lastBrightness * 3 + brightness) / 4;  // Simple low-pass filter
+  lastBrightness = brightness;
+  
+  return brightness;
+}
 
 // ---------------------------------------- Network Functions ----------------------------------------
 
@@ -493,7 +531,7 @@ void setup() {
   // Initialize LEDs
   pixels.begin();
   pixels.clear();
-  pixels.setBrightness(10);
+  pixels.setBrightness(20);
   pixels.fill(pixels.Color(255, 0, 0, 0), 0, COLON_PIXELS + (DIGITS * PIXELS_PER_SEGMENT * 7) );
   pixels.show();
 
@@ -551,8 +589,28 @@ void setup() {
 void loop() {
   // Main loop needs to be fast or else OTA will timeout.  Can't have big delays being called all the time.
   static unsigned long lastUpdate = 0;
+  static unsigned long lastBrightnessUpdate = 0;
   unsigned long currentMillis = millis();
   ArduinoOTA.handle();
+
+  // Update brightness based on ambient light
+  if (currentMillis - lastBrightnessUpdate >= LDR_UPDATE_INTERVAL) {
+    lastBrightnessUpdate = currentMillis;
+    uint8_t brightness = getAutoBrightness();
+    pixels.setBrightness(brightness);
+    /*
+    // Optional: Print brightness for debugging
+    static uint8_t lastPrintedBrightness = 0;
+    if (abs(brightness - lastPrintedBrightness) > 5) {  // Only print when significant change
+      Serial.print("Brightness: ");
+      Serial.print(brightness);
+      Serial.print(" (LDR: ");
+      Serial.print(analogRead(LDR_PIN));
+      Serial.println(")");
+      lastPrintedBrightness = brightness;
+    }
+    */
+  }
 
   if (! ntp_sync_complete) {
     // Waiting for NTP sync
