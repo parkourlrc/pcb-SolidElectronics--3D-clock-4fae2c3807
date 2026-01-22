@@ -3,9 +3,8 @@
  *  Gets time from NTP and drives an array of addressable LEDs arranged into
  *  a 7-segment display.
  *  Uses Adafruit NeoPixel library with proper RGBW support for SK6812.
- *  Network settings and NTP servers are configured through WiFiManager.
- *
- *  TODO: Add LDR on A0 to get ambient light level and adjust pixel brightness
+ *  WiFiManager is include for initial network setup, and as a method to store configuration settings in a local JSON file.
+ *  Additional configuration via an integrated web server
  *
  *  OTA does not work from Arduino IDE.  Need to compile then run espota.py manually.
  *  python %localappdata%\arduino15\packages\esp8266\hardware\esp8266\3.1.2\tools\espota.py -i <IP> -p 8266 -a admin -f %localappdata%\arduino\sketches\8EE9282865CDFAE64D7C44327B4C9E9A\3D_clock.ino.bin -d
@@ -14,11 +13,22 @@
 #include <Arduino.h>    // Needed for PlatformIO
 #include <LittleFS.h>
 #include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
 #include <DNSServer.h>
 #include <WiFiManager.h>
 #include <ArduinoJson.h>
 #include <ArduinoOTA.h>
 #include <Adafruit_NeoPixel.h>
+
+// Forward declarations
+void setupWebServer();
+void setupOTA();
+void setupNTP();
+void setupWiFiManager();
+void wifimanager_read_config();
+void wifimanager_save_config();
+void timeSyncCallback(bool from_sntp);
+uint32_t getRandomColor();
 
 // Colors in WRGB format
 #define COLOR_RED     0x00FF0000
@@ -38,11 +48,10 @@
 #define DIGITS 4
 #define PIXELS_PER_SEGMENT 2
 #define COLON_PIXELS 2
-#define COLONS_BLINK
 #define NUM_LEDS COLON_PIXELS + (7 * PIXELS_PER_SEGMENT * DIGITS)
 #define DATA_PIN D2 // GPIO4
+#define wifi_wait 10  // Time to wait in seconds for WiFi config portal
 
-#define USE_RANDOM_COLORS
 #define DEFAULT_COLOR COLOR_PURPLE
 
 // Light sensor config
@@ -54,19 +63,22 @@
 #define LDR_SAMPLES 10
 #define LDR_UPDATE_INTERVAL 200
 
-char deviceName[40];
 Adafruit_NeoPixel pixels(NUM_LEDS, DATA_PIN, NEO_GRBW + NEO_KHZ800);
+WiFiManager wifiManager;
+ESP8266WebServer webserver(80);
+
+char deviceName[40];
 static bool ntp_sync_complete;
 
-// WiFi AP stuff
+// WiFi Manager Config Settings
 bool shouldSaveConfig = false;
 char ntp_server1[64];
 char ntp_server2[64];
 char ntp_server3[64];
+bool mode_24h = false;
+bool mode_random_colors = true;
+bool mode_blink = true;
 
-// Declare functions
-void timeSyncCallback(bool from_sntp);
-uint32_t getRandomColor();
 
 // ---------------------------------------- Ambient Light Functions ----------------------------------------
 
@@ -110,10 +122,99 @@ void setup_devicename() {
   Serial.println(deviceName);
 }
 
+
+// ---------------------------------------- Web Server Functions ----------------------------------------
+// Add to setup(), after setupOTA():
+void setupWebServer() {
+  webserver.on("/", HTTP_GET, []() {
+    String html = "<!DOCTYPE html><html><head>";
+    html += "<meta name='viewport' content='width=device-width, initial-scale=1'>";
+      html += "<script src='https://cdn.jsdelivr.net/npm/@jaames/iro@5'></script>";
+    html += "<style>body{font-family:Arial;margin:20px;}";
+    html += "label{display:block;margin:10px 0;}";
+    html += "input[type=checkbox]{width:20px;height:20px;}";
+    html += "button{padding:10px 20px;margin-top:20px;}";
+      html += "#picker-container{margin:20px 0;}";
+    html += "</style></head><body>";
+    html += "<h1>Clock Settings</h1>";
+    html += "<form action='/save' method='POST'>";
+    html += "<label><input type='checkbox' name='mode_24h' " + String(mode_24h ? "checked" : "") + "> 24-hour mode</label>";
+    html += "<label><input type='checkbox' name='mode_random_colors' " + String(mode_random_colors ? "checked" : "") + "> Random colors</label>";
+    html += "<label><input type='checkbox' name='mode_blink' " + String(mode_blink ? "checked" : "") + "> Blinking colons</label>";
+    html += "<br>NTP Server 1: <input type='text' name='ntp1' value='" + String(ntp_server1) + "'><br>";
+    html += "NTP Server 2: <input type='text' name='ntp2' value='" + String(ntp_server2) + "'><br>";
+    html += "NTP Server 3: <input type='text' name='ntp3' value='" + String(ntp_server3) + "'><br>";
+
+    html += "Default Color: <input type='color' name='default_color1' value='#8000FF'><br>";
+      html += "<div id='picker-container'></div>";
+      html += "<input type='hidden' name='default_color' id='colorValue' value='8000FF'>";
+    html += "<button type='submit'>Save Settings</button>";
+    html += "</form>";
+    html += "<br><br><a href='/restart'>Restart Device</a>";
+
+      // Initialize iro.js color picker
+      html += "<script>";
+      html += "var colorPicker = new iro.ColorPicker('#picker-container', {";
+      html += "  width: 200,";
+      html += "  color: '#8000FF',";  // Default color
+      html += "  layout: [";
+      html += "    { component: iro.ui.Wheel, options: {} },";  // Hexagonal hue wheel
+      html += "    { component: iro.ui.Slider, options: { sliderType: 'value' } }";  // Brightness slider
+      html += "  ]";
+      html += "});";
+      // Update hidden input when color changes
+      html += "colorPicker.on('color:change', function(color) {";
+      html += "  document.getElementById('colorValue').value = color.hexString.substring(1);";
+      html += "});";
+      html += "</script>";
+
+    html += "</body></html>";
+    
+    webserver.send(200, "text/html", html);
+  });
+
+  webserver.on("/save", HTTP_POST, []() {
+    // Read checkbox states (unchecked boxes don't send values)
+    mode_24h = webserver.hasArg("mode_24h");
+    mode_random_colors = webserver.hasArg("mode_random_colors");
+    mode_blink = webserver.hasArg("mode_blink");
+    
+    // Read text inputs
+    if (webserver.hasArg("ntp1")) strcpy(ntp_server1, webserver.arg("ntp1").c_str());
+    if (webserver.hasArg("ntp2")) strcpy(ntp_server2, webserver.arg("ntp2").c_str());
+    if (webserver.hasArg("ntp3")) strcpy(ntp_server3, webserver.arg("ntp3").c_str());
+    
+    // Save to filesystem
+    shouldSaveConfig = true;
+    wifimanager_save_config();
+    
+    // If NTP servers changed, reinitialize NTP
+    setupNTP();
+    
+    String html = "<!DOCTYPE html><html><body>";
+    html += "<h2>Settings saved!</h2>";
+    html += "<a href='/'>Back to settings</a>";
+    html += "</body></html>";
+    webserver.send(200, "text/html", html);
+  });
+
+  webserver.on("/restart", HTTP_GET, []() {
+    webserver.send(200, "text/html", "Restarting...");
+    delay(1000);
+    ESP.restart();
+  });
+
+  webserver.begin();
+  Serial.println("Web server started");
+  Serial.print("Configuration page: http://");
+  Serial.println(WiFi.localIP());
+}
+
+
 // ---------------------------------------- WiFiManager Config Functions ----------------------------------------
 
 // callback notifying us of the need to save config
-void saveConfigCallback () {
+void saveConfigCallback() {
   Serial.println("Should save config");
   shouldSaveConfig = true;
 }
@@ -142,9 +243,7 @@ void wifimanager_read_config() {
           serializeJson(doc, Serial);
           Serial.println();
           
-          // Access the value
-          //strcpy(output, doc["output"]);
-          // Load values from config
+          // Extract values from JSON to local variables
           if (!doc["ntp_server1"].isNull()) {
             strcpy(ntp_server1, doc["ntp_server1"]);
           }
@@ -153,6 +252,15 @@ void wifimanager_read_config() {
           }
           if (!doc["ntp_server3"].isNull()) {
             strcpy(ntp_server3, doc["ntp_server3"]);
+          }
+          if (!doc["mode_24h"].isNull()) {
+            mode_24h = doc["mode_24h"];
+          }
+          if (!doc["mode_random_colors"].isNull()) {
+            mode_random_colors = doc["mode_random_colors"];
+          }
+          if (!doc["mode_blink"].isNull()) {
+            mode_blink = doc["mode_blink"];
           }
         }
         configFile.close();
@@ -172,6 +280,10 @@ void wifimanager_save_config() {
     docnew["ntp_server1"] = ntp_server1;
     docnew["ntp_server2"] = ntp_server2;
     docnew["ntp_server3"] = ntp_server3;
+  
+    docnew["mode_24h"] = mode_24h;
+    docnew["mode_random_colors"] = mode_random_colors;
+    docnew["mode_blink"] = mode_blink;
 
     File configFile = LittleFS.open("/config.json", "w");
     if (!configFile) {
@@ -196,6 +308,60 @@ void factoryReset() {
   LittleFS.format();
   delay(1000);
   ESP.restart();
+}
+
+void setupWiFiManager() {
+  //clean FS, for testing
+  //SPIFFS.format();
+  //factoryReset();
+
+  // Init default NTP servers
+  strcpy(ntp_server1, "0.pool.ntp.org");
+  strcpy(ntp_server2, "1.pool.ntp.org");
+  strcpy(ntp_server3, "2.pool.ntp.org");
+
+  // Load saved config (if it exists)
+  wifimanager_read_config();
+
+  // Init WifiManager
+  WiFiManager wifiManager;
+  wifiManager.setSaveConfigCallback(saveConfigCallback);
+
+  // Set timeouts
+  wifiManager.setConnectTimeout(wifi_wait);   // Try saved WiFi for this long
+  wifiManager.setConfigPortalTimeout(300);    // Fallback AP runs for five minutes
+
+/*
+  // Add NTP config options
+  WiFiManagerParameter custom_text1("<p>NTP Servers</p>");
+  wifiManager.addParameter(&custom_text1);
+
+  WiFiManagerParameter custom_ntp1("server1", "NTP server 1", ntp_server1, 64);
+  WiFiManagerParameter custom_ntp2("server2", "NTP server 2", ntp_server2, 64);
+  WiFiManagerParameter custom_ntp3("server3", "NTP server 3", ntp_server3, 64);
+  wifiManager.addParameter(&custom_ntp1);
+  wifiManager.addParameter(&custom_ntp2);
+  wifiManager.addParameter(&custom_ntp3);
+*/
+
+  // Startup AP
+  wifiManager.autoConnect(deviceName);
+  Serial.println("WiFi Connected.");
+
+/*
+  // Get updated config settings from WifiManager
+  strcpy(ntp_server1, custom_ntp1.getValue());
+  strcpy(ntp_server2, custom_ntp2.getValue());
+  strcpy(ntp_server3, custom_ntp3.getValue());
+
+  // Fallback to defaults if empty
+  if (strlen(ntp_server1) == 0) strcpy(ntp_server1, "0.pool.ntp.org");
+  if (strlen(ntp_server2) == 0) strcpy(ntp_server2, "1.pool.ntp.org");
+  if (strlen(ntp_server3) == 0) strcpy(ntp_server3, "2.pool.ntp.org");
+*/
+
+  // Save config
+  wifimanager_save_config();
 }
 
 // ---------------------------------------- OTA Functions ----------------------------------------
@@ -406,26 +572,33 @@ void displayTime() {
   static bool colorsInitialized = false;
   static int lastSecond = -1;
   //if ((lastSecond != second && second == 0) || !colorsInitialized) {
-  if ((lastSecond != second && second % 10 == 0) || !colorsInitialized) {
+  if ((lastSecond != second && second % 6 == 0) || !colorsInitialized) {
     for (int i=0; i < 1+DIGITS; i++) {
-      #ifdef USE_RANDOM_COLORS
-        // Random colors
+      if (mode_random_colors) {
         digitColors[i] = getRandomColor();
-      #else
-        // Static color
+      } else {
         digitColors[i] = DEFAULT_COLOR;
-      #endif
+      }
     }
     colorsInitialized = true;
   }
   lastSecond = second;
   
   // Convert to 12-hour format if desired
-  // if (hour > 12) hour -= 12;
-  // if (hour == 0) hour = 12;
+  // TODO: Don't display leading zero in 12-hour mode
+  if (!mode_24h) {
+    if (hour > 12) hour -= 12;
+    if (hour == 0) hour = 12;
+  }
 
   // Handling for different digit configurations
   #if DIGITS >= 4
+    // In 12-hour mode, blank leading zero
+    if (!mode_24h && hour < 10) {
+      setDigit(0, -1, 0);
+    } else {
+      setDigit(0, hour / 10, digitColors[0]);
+    }
     setDigit(0, hour / 10, digitColors[0]);
     setDigit(1, hour % 10, digitColors[1]);
     setDigit(2, minute / 10, digitColors[2]);
@@ -435,28 +608,23 @@ void displayTime() {
     setDigit(4, second / 10, digitColors[4]);
     setDigit(5, second % 10, digitColors[5]);
   #endif
-  #if DIGITS == 2
-    // Seconds only
-    setDigit(0, second / 10, digitColors[0]);
-    setDigit(1, second % 10, digitColors[1]);
-  #endif
 
   // Handle colons
-  #ifdef COLONS_BLINK
+  if (mode_blink) {
     // Blinking
-    #ifdef USE_RANDOM_COLORS
+    if (mode_random_colors) {
       setColon(timeinfo->tm_sec % 2 == 0, digitColors[DIGITS]);
-    #else
+    } else {
       setColon(timeinfo->tm_sec % 2 == 0);
-    #endif
-  #else
+    }
+  } else {
     // Solid
-    #ifdef USE_RANDOM_COLORS
+    if (mode_random_colors) {
       setColon(true, digitColors[DIGITS]);
-    #else
+    } else {
       setColon(true);
-    #endif
-  #endif
+    }
+  }
 
   // Just call pixels.show() once here after setting all the values above.
   pixels.show();
@@ -504,6 +672,7 @@ void printTime() {
 uint32_t getRandomColor() {
   static const uint32_t colors[] = {
     // These names are defined at the top of this file.
+    /*
     COLOR_RED,
     COLOR_GREEN,
     COLOR_BLUE,
@@ -515,10 +684,42 @@ uint32_t getRandomColor() {
     COLOR_PINK,
     COLOR_LTGREEN,
     COLOR_WHITE
+    */
+
+    // Custom colors
+    0x0000ffff, // cyan
+    0x00ff66ff, // pink
+    0x00b366ff, // purple
+    0x008533ff, // midnight purple
+    0x009966ff, // twilight
+    0x00ff4d88, // ruby pink
+    0x003377ff, // cornflower
+    0x00ffb3ff  // very light
   };
   
   const uint8_t numColors = sizeof(colors) / sizeof(colors[0]);
   return colors[random(numColors)];
+}
+
+// Convert RGB hex string to WRGB uint32_t
+// Should work with color pickers that output hex strings like "#RRGGBB"
+uint32_t hexToWRGB(String hexColor) {
+  // Remove # if present
+  if (hexColor.startsWith("#")) {
+    hexColor = hexColor.substring(1);
+  }
+  
+  uint32_t r = strtol(hexColor.substring(0,2).c_str(), NULL, 16);
+  uint32_t g = strtol(hexColor.substring(2,4).c_str(), NULL, 16);
+  uint32_t b = strtol(hexColor.substring(4,6).c_str(), NULL, 16);
+  
+  // Extract white component
+  uint8_t w = min(r, min(g, b));
+  r -= w;
+  g -= w;
+  b -= w;
+  
+  return (w << 24) | (r << 16) | (g << 8) | b;
 }
 
 
@@ -535,51 +736,8 @@ void setup() {
   pixels.fill(pixels.Color(255, 0, 0, 0), 0, COLON_PIXELS + (DIGITS * PIXELS_PER_SEGMENT * 7) );
   pixels.show();
 
-  //clean FS, for testing
-  //SPIFFS.format();
-  //factoryReset();
-
-  // Init default NTP servers
-  strcpy(ntp_server1, "0.pool.ntp.org");
-  strcpy(ntp_server2, "1.pool.ntp.org");
-  strcpy(ntp_server3, "2.pool.ntp.org");
-
-  // Load saved config (if it exists)
-  wifimanager_read_config();
-
-  // Init WifiManager
-  WiFiManager wifiManager;
-  wifiManager.setSaveConfigCallback(saveConfigCallback);
-
-  // Set timeouts
-  wifiManager.setConnectTimeout(30);          // Try saved WiFi for 30 seconds
-  wifiManager.setConfigPortalTimeout(300);    // Fallback AP runs for five minutes
-
-  // Add custom config options
-  WiFiManagerParameter custom_ntp1("server1", "NTP server 1", ntp_server1, 64);
-  WiFiManagerParameter custom_ntp2("server2", "NTP server 2", ntp_server2, 64);
-  WiFiManagerParameter custom_ntp3("server3", "NTP server 3", ntp_server3, 64);
-  wifiManager.addParameter(&custom_ntp1);
-  wifiManager.addParameter(&custom_ntp2);
-  wifiManager.addParameter(&custom_ntp3);
-
-  // Startup AP
-  wifiManager.autoConnect(deviceName);
-  Serial.println("WiFi Connected.");
-
-  // Get updated config settings from WifiManager
-  strcpy(ntp_server1, custom_ntp1.getValue());
-  strcpy(ntp_server2, custom_ntp2.getValue());
-  strcpy(ntp_server3, custom_ntp3.getValue());
-
-  // Fallback to defaults if empty
-  if (strlen(ntp_server1) == 0) strcpy(ntp_server1, "0.pool.ntp.org");
-  if (strlen(ntp_server2) == 0) strcpy(ntp_server2, "1.pool.ntp.org");
-  if (strlen(ntp_server3) == 0) strcpy(ntp_server3, "2.pool.ntp.org");
-
-  // Save config
-  wifimanager_save_config();
-  
+  setupWiFiManager();
+  setupWebServer();
   setupNTP();
   setupOTA();
 }
@@ -591,27 +749,18 @@ void loop() {
   static unsigned long lastUpdate = 0;
   static unsigned long lastBrightnessUpdate = 0;
   unsigned long currentMillis = millis();
+
   ArduinoOTA.handle();
+  webserver.handleClient();
 
   // Update brightness based on ambient light
   if (currentMillis - lastBrightnessUpdate >= LDR_UPDATE_INTERVAL) {
     lastBrightnessUpdate = currentMillis;
     uint8_t brightness = getAutoBrightness();
     pixels.setBrightness(brightness);
-    /*
-    // Optional: Print brightness for debugging
-    static uint8_t lastPrintedBrightness = 0;
-    if (abs(brightness - lastPrintedBrightness) > 5) {  // Only print when significant change
-      Serial.print("Brightness: ");
-      Serial.print(brightness);
-      Serial.print(" (LDR: ");
-      Serial.print(analogRead(LDR_PIN));
-      Serial.println(")");
-      lastPrintedBrightness = brightness;
-    }
-    */
   }
 
+  // Update display
   if (! ntp_sync_complete) {
     // Waiting for NTP sync
     if (currentMillis - lastUpdate >= 100) {
