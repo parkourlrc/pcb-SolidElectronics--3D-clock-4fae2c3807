@@ -29,6 +29,8 @@ void wifimanager_read_config();
 void wifimanager_save_config();
 void timeSyncCallback(bool from_sntp);
 uint32_t getRandomColor();
+uint32_t hexToWRGB(String hexColor);
+
 
 // Colors in WRGB format
 #define COLOR_RED     0x00FF0000
@@ -52,8 +54,6 @@ uint32_t getRandomColor();
 #define DATA_PIN D2 // GPIO4
 #define wifi_wait 10  // Time to wait in seconds for WiFi config portal
 
-#define DEFAULT_COLOR COLOR_PURPLE
-
 // Light sensor config
 #define LDR_PIN A0
 #define MIN_BRIGHTNESS 2
@@ -69,6 +69,8 @@ ESP8266WebServer webserver(80);
 
 char deviceName[40];
 static bool ntp_sync_complete;
+static uint32_t digitColors[1+DIGITS];
+bool color_needs_update = false;
 
 // WiFi Manager Config Settings
 bool shouldSaveConfig = false;
@@ -78,6 +80,9 @@ char ntp_server3[64];
 bool mode_24h = false;
 bool mode_random_colors = true;
 bool mode_blink = true;
+bool mode_12h_zeros = false;
+uint32_t default_color = COLOR_PURPLE;  // Default static color
+int color_change_interval = 6; // seconds
 
 
 // ---------------------------------------- Ambient Light Functions ----------------------------------------
@@ -141,11 +146,16 @@ void setupWebServer() {
     html += "<label><input type='checkbox' name='mode_24h' " + String(mode_24h ? "checked" : "") + "> 24-hour mode</label>";
     html += "<label><input type='checkbox' name='mode_random_colors' " + String(mode_random_colors ? "checked" : "") + "> Random colors</label>";
     html += "<label><input type='checkbox' name='mode_blink' " + String(mode_blink ? "checked" : "") + "> Blinking colons</label>";
+    html += "<label><input type='checkbox' name='mode_12h_zeros' " + String(mode_12h_zeros ? "checked" : "") + "> Show leading zeros in 12-hour mode</label>";
+    
+    html += "<label>Color change interval: <span id='interval-value'>" + String(color_change_interval) + "</span> seconds</label><br>";
+    html += "<input type='range' name='color_change_interval' id='interval-slider' value='" + String(color_change_interval) + "' min='1' max='60' style='width:300px;'><br>";
+    
+    html += "<br><br>";
     html += "<br>NTP Server 1: <input type='text' name='ntp1' value='" + String(ntp_server1) + "'><br>";
     html += "NTP Server 2: <input type='text' name='ntp2' value='" + String(ntp_server2) + "'><br>";
     html += "NTP Server 3: <input type='text' name='ntp3' value='" + String(ntp_server3) + "'><br>";
 
-    html += "Default Color: <input type='color' name='default_color1' value='#8000FF'><br>";
       html += "<div id='picker-container'></div>";
       html += "<input type='hidden' name='default_color' id='colorValue' value='8000FF'>";
     html += "<button type='submit'>Save Settings</button>";
@@ -154,19 +164,53 @@ void setupWebServer() {
 
       // Initialize iro.js color picker
       html += "<script>";
+
+      // Convert WRGB (uint32_t) to RGB hex for display
+      // Format: 0xWWRRGGBB - we need to extract RR, GG, BB, and add white back into RGB for the picker.
+      html += "var currentColor = 0x" + String(default_color, HEX) + ";";
+      html += "var w = (currentColor >> 24) & 0xFF;";
+      html += "var r = ((currentColor >> 16) & 0xFF) + w;";
+      html += "var g = ((currentColor >> 8) & 0xFF) + w;";
+      html += "var b = (currentColor & 0xFF) + w;";
+      // Clamp values to 255
+      html += "r = Math.min(r, 255);";
+      html += "g = Math.min(g, 255);";
+      html += "b = Math.min(b, 255);";
+
+      html += "var rgbHex = '#' + ";
+      html += "  r.toString(16).padStart(2,'0') + ";
+      html += "  g.toString(16).padStart(2,'0') + ";
+      html += "  b.toString(16).padStart(2,'0');";
+      html += "console.log('Loading saved color:', rgbHex);";  // Debug output
+
       html += "var colorPicker = new iro.ColorPicker('#picker-container', {";
       html += "  width: 200,";
-      html += "  color: '#8000FF',";  // Default color
+      html += "  color: rgbHex,";
       html += "  layout: [";
-      html += "    { component: iro.ui.Wheel, options: {} },";  // Hexagonal hue wheel
-      html += "    { component: iro.ui.Slider, options: { sliderType: 'value' } }";  // Brightness slider
+      html += "    { component: iro.ui.Wheel, options: {} },";
+      html += "    { component: iro.ui.Slider, options: { sliderType: 'value' } }";
       html += "  ]";
       html += "});";
-      // Update hidden input when color changes
+
+      // Update hidden input AND send to device in real-time
       html += "colorPicker.on('color:change', function(color) {";
-      html += "  document.getElementById('colorValue').value = color.hexString.substring(1);";
+      html += "  var hexValue = color.hexString.substring(1);";
+      html += "  document.getElementById('colorValue').value = hexValue;";
+      // Send color update to device
+      html += "  fetch('/updatecolor', {";
+      html += "    method: 'POST',";
+      html += "    headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
+      html += "    body: 'color=' + hexValue";
+      html += "  });";
       html += "});";
       html += "</script>";
+
+    // Update slider value display
+    html += "<script>";
+    html += "document.getElementById('interval-slider').addEventListener('input', function() {";
+    html += "  document.getElementById('interval-value').textContent = this.value;";
+    html += "});";
+    html += "</script>";
 
     html += "</body></html>";
     
@@ -178,12 +222,28 @@ void setupWebServer() {
     mode_24h = webserver.hasArg("mode_24h");
     mode_random_colors = webserver.hasArg("mode_random_colors");
     mode_blink = webserver.hasArg("mode_blink");
+    mode_12h_zeros = webserver.hasArg("mode_12h_zeros");
     
+    // Read number inputs
+    if (webserver.hasArg("color_change_interval")) {
+      color_change_interval = webserver.arg("color_change_interval").toInt();
+      if (color_change_interval < 1) color_change_interval = 1;
+      if (color_change_interval > 300) color_change_interval = 300;
+    }
+
     // Read text inputs
     if (webserver.hasArg("ntp1")) strcpy(ntp_server1, webserver.arg("ntp1").c_str());
     if (webserver.hasArg("ntp2")) strcpy(ntp_server2, webserver.arg("ntp2").c_str());
     if (webserver.hasArg("ntp3")) strcpy(ntp_server3, webserver.arg("ntp3").c_str());
     
+    // Read color value
+    if (webserver.hasArg("default_color")) {
+      String colorHex = webserver.arg("default_color");
+      default_color = hexToWRGB(colorHex);
+      Serial.print("New default color: 0x");
+      Serial.println(default_color, HEX);
+    }
+
     // Save to filesystem
     shouldSaveConfig = true;
     wifimanager_save_config();
@@ -196,6 +256,17 @@ void setupWebServer() {
     html += "<a href='/'>Back to settings</a>";
     html += "</body></html>";
     webserver.send(200, "text/html", html);
+  });
+
+  webserver.on("/updatecolor", HTTP_POST, []() {
+    if (webserver.hasArg("color")) {
+      String colorHex = webserver.arg("color");
+      default_color = hexToWRGB(colorHex);
+      color_needs_update = true;
+      Serial.print("New default color: 0x");
+      Serial.println(default_color, HEX);
+    }
+    webserver.send(200, "text/html", "OK");
   });
 
   webserver.on("/restart", HTTP_GET, []() {
@@ -262,6 +333,15 @@ void wifimanager_read_config() {
           if (!doc["mode_blink"].isNull()) {
             mode_blink = doc["mode_blink"];
           }
+          if (!doc["mode_12h_zeros"].isNull()) {
+            mode_12h_zeros = doc["mode_12h_zeros"];
+          }
+          if (!doc["default_color"].isNull()) {
+            default_color = doc["default_color"];
+          }
+          if (!doc["color_change_interval"].isNull()) {
+            color_change_interval = doc["color_change_interval"];
+          }
         }
         configFile.close();
       }
@@ -284,6 +364,9 @@ void wifimanager_save_config() {
     docnew["mode_24h"] = mode_24h;
     docnew["mode_random_colors"] = mode_random_colors;
     docnew["mode_blink"] = mode_blink;
+    docnew["mode_12h_zeros"] = mode_12h_zeros;
+    docnew["default_color"] = default_color;
+    docnew["color_change_interval"] = color_change_interval;
 
     File configFile = LittleFS.open("/config.json", "w");
     if (!configFile) {
@@ -331,34 +414,9 @@ void setupWiFiManager() {
   wifiManager.setConnectTimeout(wifi_wait);   // Try saved WiFi for this long
   wifiManager.setConfigPortalTimeout(300);    // Fallback AP runs for five minutes
 
-/*
-  // Add NTP config options
-  WiFiManagerParameter custom_text1("<p>NTP Servers</p>");
-  wifiManager.addParameter(&custom_text1);
-
-  WiFiManagerParameter custom_ntp1("server1", "NTP server 1", ntp_server1, 64);
-  WiFiManagerParameter custom_ntp2("server2", "NTP server 2", ntp_server2, 64);
-  WiFiManagerParameter custom_ntp3("server3", "NTP server 3", ntp_server3, 64);
-  wifiManager.addParameter(&custom_ntp1);
-  wifiManager.addParameter(&custom_ntp2);
-  wifiManager.addParameter(&custom_ntp3);
-*/
-
   // Startup AP
   wifiManager.autoConnect(deviceName);
   Serial.println("WiFi Connected.");
-
-/*
-  // Get updated config settings from WifiManager
-  strcpy(ntp_server1, custom_ntp1.getValue());
-  strcpy(ntp_server2, custom_ntp2.getValue());
-  strcpy(ntp_server3, custom_ntp3.getValue());
-
-  // Fallback to defaults if empty
-  if (strlen(ntp_server1) == 0) strcpy(ntp_server1, "0.pool.ntp.org");
-  if (strlen(ntp_server2) == 0) strcpy(ntp_server2, "1.pool.ntp.org");
-  if (strlen(ntp_server3) == 0) strcpy(ntp_server3, "2.pool.ntp.org");
-*/
 
   // Save config
   wifimanager_save_config();
@@ -472,6 +530,7 @@ void timeSyncCallback(bool from_sntp) {
   ntp_sync_complete = true;
 }
 
+
 // ---------------------------------------- Display Functions ----------------------------------------
 
 // Function to get segment pattern for a digit (0-9)
@@ -533,9 +592,24 @@ void setDigit(int digitPosition, int number, uint32_t color) {
 
 // Overload with default color if none specified
 void setDigit(int digitPosition, int number) {
-  setDigit(digitPosition, number, DEFAULT_COLOR);
+  setDigit(digitPosition, number, default_color);
 }
 
+// Turn off digit
+void clearDigit(int digitPosition) {
+  // Validate input
+  if (digitPosition < 0 || digitPosition >= DIGITS) {
+    return;
+  }
+
+  int startPixel = COLON_PIXELS + (digitPosition * PIXELS_PER_SEGMENT * 7);
+  for (int seg=0; seg < 7; seg++) {
+    for (int seg_led=0; seg_led < PIXELS_PER_SEGMENT; seg_led++) {
+      int pixel_idx = startPixel + (PIXELS_PER_SEGMENT * seg) + seg_led;
+      pixels.setPixelColor(pixel_idx, 0);
+    }
+  }
+}
 
 void setColon(bool on, uint32_t color) {
   if (on) {
@@ -551,41 +625,32 @@ void setColon(bool on, uint32_t color) {
 
 // Overload with default color if none specified
 void setColon(bool on) {
-  setColon(on, DEFAULT_COLOR);
+  setColon(on, default_color);
 }
 
+// Update digit colors
+void pickNewColors() {
+  for (int i=0; i < 1+DIGITS; i++) {
+    if (mode_random_colors) {
+      digitColors[i] = getRandomColor();
+    } else {
+      digitColors[i] = default_color;
+    }
+  }
+}
 
+// Display the current time on the LED digits
 void displayTime() {
   time_t now = time(nullptr);
   struct tm* timeinfo = localtime(&now);
   
-  #if DIGITS > 2
-    int hour = timeinfo->tm_hour;
-    int minute = timeinfo->tm_min;
+  int hour = timeinfo->tm_hour;
+  int minute = timeinfo->tm_min;
+  #if DIGITS >= 6
+    int second = timeinfo->tm_sec;
   #endif
-  int second = timeinfo->tm_sec;
-
-  // Track digit colors (add one for colon)
-  static uint32_t digitColors[1+DIGITS];
-  
-  // Pick new colors once per minute at second 0
-  static bool colorsInitialized = false;
-  static int lastSecond = -1;
-  //if ((lastSecond != second && second == 0) || !colorsInitialized) {
-  if ((lastSecond != second && second % 6 == 0) || !colorsInitialized) {
-    for (int i=0; i < 1+DIGITS; i++) {
-      if (mode_random_colors) {
-        digitColors[i] = getRandomColor();
-      } else {
-        digitColors[i] = DEFAULT_COLOR;
-      }
-    }
-    colorsInitialized = true;
-  }
-  lastSecond = second;
   
   // Convert to 12-hour format if desired
-  // TODO: Don't display leading zero in 12-hour mode
   if (!mode_24h) {
     if (hour > 12) hour -= 12;
     if (hour == 0) hour = 12;
@@ -593,9 +658,9 @@ void displayTime() {
 
   // Handling for different digit configurations
   #if DIGITS >= 4
-    // In 12-hour mode, blank leading zero
-    if (!mode_24h && hour < 10) {
-      setDigit(0, -1, 0);
+    // Blank leading zero in 12-hour mode if desired
+    if (!mode_24h && !mode_12h_zeros && hour < 10) {
+      clearDigit(0);
     } else {
       setDigit(0, hour / 10, digitColors[0]);
     }
@@ -770,6 +835,31 @@ void loop() {
   } else {
     if (currentMillis - lastUpdate >= 500) {
       lastUpdate = currentMillis;
+    
+      // Handle color changes
+      static int lastColorChangeSecond = -1;
+      time_t now = time(nullptr);
+      struct tm* timeinfo = localtime(&now);
+      int currentSecond = timeinfo->tm_sec;
+
+      bool intervalElapsed;
+      // Special handling to align color changes with minute rollover if interval is a divisor of 60
+      if (color_change_interval % 60 == 0) {
+        intervalElapsed = (currentSecond = 0);
+      } else {
+        intervalElapsed = (lastColorChangeSecond == -1) ||
+                          ((currentSecond - lastColorChangeSecond + 60) % 60 >= color_change_interval);
+      }
+      bool shouldChangeColor = color_needs_update ||
+                               (currentSecond != lastColorChangeSecond && intervalElapsed);
+      
+      // Update colors at specified interval
+      if (shouldChangeColor) {
+        pickNewColors();
+        lastColorChangeSecond = currentSecond;
+        color_needs_update = false;
+      }
+
       displayTime();  
     }
   }
