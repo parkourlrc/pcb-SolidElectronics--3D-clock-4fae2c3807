@@ -121,7 +121,7 @@ void setup_devicename() {
   Serial.println();
 
   // Set device name to six byte MAC address
-  sprintf(deviceName, "Clock-esp8266-%06X", ESP.getChipId());
+  sprintf(deviceName, "3DClock-%06X", ESP.getChipId());
 
   Serial.print("Device Name: ");
   Serial.println(deviceName);
@@ -132,32 +132,47 @@ void setup_devicename() {
 // Add to setup(), after setupOTA():
 void setupWebServer() {
   webserver.on("/", HTTP_GET, []() {
+    // Calculate current color to initialize color wheel
+    uint32_t w = (default_color >> 24) & 0xFF;
+    uint32_t r = min(((default_color >> 16) & 0xFF) + w, (uint32_t)255);
+    uint32_t g = min(((default_color >> 8) & 0xFF) + w, (uint32_t)255);
+    uint32_t b = min((default_color & 0xFF) + w, (uint32_t)255);
+    char rgbHex[7];
+    sprintf(rgbHex, "%02X%02X%02X", r, g, b);
+
     String html = "<!DOCTYPE html><html><head>";
     html += "<meta name='viewport' content='width=device-width, initial-scale=1'>";
       html += "<script src='https://cdn.jsdelivr.net/npm/@jaames/iro@5'></script>";
+    html += "<title>" + String(deviceName) + "</title>";
     html += "<style>body{font-family:Arial;margin:20px;}";
     html += "label{display:block;margin:10px 0;}";
     html += "input[type=checkbox]{width:20px;height:20px;}";
     html += "button{padding:10px 20px;margin-top:20px;}";
       html += "#picker-container{margin:20px 0;}";
     html += "</style></head><body>";
+
     html += "<h1>Clock Settings</h1>";
     html += "<form action='/save' method='POST'>";
+    // Checkboxes
     html += "<label><input type='checkbox' name='mode_24h' " + String(mode_24h ? "checked" : "") + "> 24-hour mode</label>";
-    html += "<label><input type='checkbox' name='mode_random_colors' " + String(mode_random_colors ? "checked" : "") + "> Random colors</label>";
-    html += "<label><input type='checkbox' name='mode_blink' " + String(mode_blink ? "checked" : "") + "> Blinking colons</label>";
     html += "<label><input type='checkbox' name='mode_12h_zeros' " + String(mode_12h_zeros ? "checked" : "") + "> Show leading zeros in 12-hour mode</label>";
-    
-    html += "<label>Color change interval: <span id='interval-value'>" + String(color_change_interval) + "</span> seconds</label><br>";
+    html += "<label><input type='checkbox' name='mode_blink' " + String(mode_blink ? "checked" : "") + "> Blinking colons</label>";
+    html += "<label><input type='checkbox' name='mode_random_colors' " + String(mode_random_colors ? "checked" : "") + "> Random colors</label>";
+    // Slider
     html += "<input type='range' name='color_change_interval' id='interval-slider' value='" + String(color_change_interval) + "' min='1' max='60' style='width:300px;'><br>";
-    
-    html += "<br><br>";
+    html += "<label>Color change interval: <span id='interval-value'>" + String(color_change_interval) + "</span> seconds</label>";
+
+    // NTP server text inputs
+    html += "<br>";
     html += "<br>NTP Server 1: <input type='text' name='ntp1' value='" + String(ntp_server1) + "'><br>";
     html += "NTP Server 2: <input type='text' name='ntp2' value='" + String(ntp_server2) + "'><br>";
     html += "NTP Server 3: <input type='text' name='ntp3' value='" + String(ntp_server3) + "'><br>";
 
+    // Color picker
       html += "<div id='picker-container'></div>";
-      html += "<input type='hidden' name='default_color' id='colorValue' value='8000FF'>";
+      html += "<input type='hidden' name='default_color' id='colorValue' value='" + String(rgbHex) + "'>";
+    
+    // Save/restart buttons
     html += "<button type='submit'>Save Settings</button>";
     html += "</form>";
     html += "<br><br><a href='/restart'>Restart Device</a>";
@@ -251,11 +266,17 @@ void setupWebServer() {
     // If NTP servers changed, reinitialize NTP
     setupNTP();
     
+    char colorStr[11];
+    sprintf(colorStr, "0x%08X", default_color);
+
     String html = "<!DOCTYPE html><html><body>";
     html += "<h2>Settings saved!</h2>";
+    html += "Default color: " + String(colorStr) + "<br>";
     html += "<a href='/'>Back to settings</a>";
     html += "</body></html>";
     webserver.send(200, "text/html", html);
+
+    color_needs_update = true;
   });
 
   webserver.on("/updatecolor", HTTP_POST, []() {
@@ -415,6 +436,7 @@ void setupWiFiManager() {
   wifiManager.setConfigPortalTimeout(300);    // Fallback AP runs for five minutes
 
   // Startup AP
+  WiFi.hostname(deviceName);
   wifiManager.autoConnect(deviceName);
   Serial.println("WiFi Connected.");
 
@@ -664,7 +686,6 @@ void displayTime() {
     } else {
       setDigit(0, hour / 10, digitColors[0]);
     }
-    setDigit(0, hour / 10, digitColors[0]);
     setDigit(1, hour % 10, digitColors[1]);
     setDigit(2, minute / 10, digitColors[2]);
     setDigit(3, minute % 10, digitColors[3]);
@@ -704,7 +725,8 @@ void displayWait() {
     led_state = 1;
   }
 
-  for (int i=0; i<DIGITS; i++) {
+  //for (int i=0; i<DIGITS; i++) {
+  for (int i=0; i<1; i++) {
     int startPixel = COLON_PIXELS + (i * PIXELS_PER_SEGMENT * 7);
 
     for (int seg=0; seg < 7; seg++) {
