@@ -31,7 +31,6 @@ void timeSyncCallback(bool from_sntp);
 uint32_t getRandomColor();
 uint32_t hexToWRGB(String hexColor);
 
-
 // Colors in WRGB format
 #define COLOR_RED     0x00FF0000
 #define COLOR_GREEN   0x0000FF00
@@ -45,8 +44,10 @@ uint32_t hexToWRGB(String hexColor);
 #define COLOR_LTGREEN 0x0000FF80
 #define COLOR_WHITE   0xFF000000
 
-// Clock config
-#define TIMEZONE "EST5EDT,M3.2.0,M11.1.0"   // This is a "proleptic format" timezone spec for small systems without a TZ database
+// "proleptic format" timezone spec for small systems without a TZ database
+#define TIMEZONE "EST5EDT,M3.2.0,M11.1.0"
+
+// Clock hardware definition
 #define DIGITS 4
 #define PIXELS_PER_SEGMENT 2
 #define COLON_PIXELS 2
@@ -63,6 +64,7 @@ uint32_t hexToWRGB(String hexColor);
 #define LDR_SAMPLES 10
 #define LDR_UPDATE_INTERVAL 200
 
+// Global variables
 Adafruit_NeoPixel pixels(NUM_LEDS, DATA_PIN, NEO_GRBW + NEO_KHZ800);
 WiFiManager wifiManager;
 ESP8266WebServer webserver(80);
@@ -120,7 +122,7 @@ uint8_t getAutoBrightness() {
 void setup_devicename() {
   Serial.println();
 
-  // Set device name to six byte MAC address
+  // Set device name to include six byte MAC address
   sprintf(deviceName, "3DClock-%06X", ESP.getChipId());
 
   Serial.print("Device Name: ");
@@ -161,13 +163,11 @@ void setupWebServer() {
     // Slider
     html += "<input type='range' name='color_change_interval' id='interval-slider' value='" + String(color_change_interval) + "' min='1' max='60' style='width:300px;'><br>";
     html += "<label>Color change interval: <span id='interval-value'>" + String(color_change_interval) + "</span> seconds</label>";
-
     // NTP server text inputs
     html += "<br>";
     html += "<br>NTP Server 1: <input type='text' name='ntp1' value='" + String(ntp_server1) + "'><br>";
     html += "NTP Server 2: <input type='text' name='ntp2' value='" + String(ntp_server2) + "'><br>";
     html += "NTP Server 3: <input type='text' name='ntp3' value='" + String(ntp_server3) + "'><br>";
-
     // Color picker
       html += "<div id='picker-container'></div>";
       html += "<input type='hidden' name='default_color' id='colorValue' value='" + String(rgbHex) + "'>";
@@ -207,11 +207,11 @@ void setupWebServer() {
       html += "  ]";
       html += "});";
 
-      // Update hidden input AND send to device in real-time
+      // Update hidden input on color change
       html += "colorPicker.on('color:change', function(color) {";
       html += "  var hexValue = color.hexString.substring(1);";
       html += "  document.getElementById('colorValue').value = hexValue;";
-      // Send color update to device
+      // Also call /updatecolor to change device color in real-time (if random color is disabled)
       html += "  fetch('/updatecolor', {";
       html += "    method: 'POST',";
       html += "    headers: {'Content-Type': 'application/x-www-form-urlencoded'},";
@@ -305,13 +305,13 @@ void setupWebServer() {
 
 // ---------------------------------------- WiFiManager Config Functions ----------------------------------------
 
-// callback notifying us of the need to save config
+// Callback notifying us of the need to save config
 void saveConfigCallback() {
   Serial.println("Should save config");
   shouldSaveConfig = true;
 }
 
-// read configuration from filesystem JSON
+// Read configuration from filesystem JSON
 void wifimanager_read_config() {
   Serial.println("mounting FS...");
 
@@ -335,7 +335,7 @@ void wifimanager_read_config() {
           serializeJson(doc, Serial);
           Serial.println();
           
-          // Extract values from JSON to local variables
+          // Extract values to local variables if they exist in JSON
           if (!doc["ntp_server1"].isNull()) {
             strcpy(ntp_server1, doc["ntp_server1"]);
           }
@@ -370,10 +370,9 @@ void wifimanager_read_config() {
   } else {
     Serial.println("failed to mount FS");
   }
-  //end read
 }
 
-// save the custom parameters to filesystem JSON
+// Save the custom parameters to filesystem JSON
 void wifimanager_save_config() {
   if (shouldSaveConfig) {
     Serial.println("saving config");
@@ -381,7 +380,6 @@ void wifimanager_save_config() {
     docnew["ntp_server1"] = ntp_server1;
     docnew["ntp_server2"] = ntp_server2;
     docnew["ntp_server3"] = ntp_server3;
-  
     docnew["mode_24h"] = mode_24h;
     docnew["mode_random_colors"] = mode_random_colors;
     docnew["mode_blink"] = mode_blink;
@@ -399,12 +397,12 @@ void wifimanager_save_config() {
       serializeJson(docnew, configFile);
       configFile.close();
     }
-    //end save
   } else {
     Serial.println("wifimanager_save_config: Nothing to save.");
   }
 }
 
+// Wipe settings and restart
 void factoryReset() {
   Serial.println("Factory reset initiated...");
   WiFiManager wifiManager;
@@ -414,6 +412,7 @@ void factoryReset() {
   ESP.restart();
 }
 
+// Setup WiFiManager and connect to WiFi or run setup AP
 void setupWiFiManager() {
   //clean FS, for testing
   //SPIFFS.format();
@@ -435,7 +434,7 @@ void setupWiFiManager() {
   wifiManager.setConnectTimeout(wifi_wait);   // Try saved WiFi for this long
   wifiManager.setConfigPortalTimeout(300);    // Fallback AP runs for five minutes
 
-  // Startup AP
+  // Connect or start AP
   WiFi.hostname(deviceName);
   wifiManager.autoConnect(deviceName);
   Serial.println("WiFi Connected.");
@@ -725,21 +724,23 @@ void displayWait() {
     led_state = 1;
   }
 
-  //for (int i=0; i<DIGITS; i++) {
-  for (int i=0; i<1; i++) {
-    int startPixel = COLON_PIXELS + (i * PIXELS_PER_SEGMENT * 7);
+  // Use first digit to show waiting pattern
+  int i=0;
+  int startPixel = COLON_PIXELS + (i * PIXELS_PER_SEGMENT * 7);
+  for (int seg=0; seg < 7; seg++) {
+    for (int seg_led=0; seg_led < PIXELS_PER_SEGMENT; seg_led++) {
+      int pixel_idx = startPixel + (PIXELS_PER_SEGMENT * seg) + seg_led;
 
-    for (int seg=0; seg < 7; seg++) {
-      for (int seg_led=0; seg_led < PIXELS_PER_SEGMENT; seg_led++) {
-        int pixel_idx = startPixel + (PIXELS_PER_SEGMENT * seg) + seg_led;
-
-        if (led_state & (1 << seg)) {
-          pixels.setPixelColor(pixel_idx, pixels.Color(255, 0, 0, 0));
-        } else {
-          pixels.setPixelColor(pixel_idx, 0);
-        }
+      if (led_state & (1 << seg)) {
+        pixels.setPixelColor(pixel_idx, pixels.Color(255, 0, 0, 0));
+      } else {
+        pixels.setPixelColor(pixel_idx, 0);
       }
     }
+  }
+  // Other digits blank
+  for (int i=1; i<DIGITS; i++) {
+    clearDigit(i);
   }
   pixels.show();
 }
