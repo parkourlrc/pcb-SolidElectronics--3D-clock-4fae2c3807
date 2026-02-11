@@ -344,7 +344,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Jumper:Jumper_2_Open"
+		(symbol "Jumper:SolderJumper_2_Open"
 			(pin_numbers
 				(hide yes)
 			)
@@ -353,18 +353,18 @@
 				(hide yes)
 			)
 			(exclude_from_sim no)
-			(in_bom yes)
+			(in_bom no)
 			(on_board yes)
 			(property "Reference" "JP"
-				(at 0 2.794 0)
+				(at 0 2.032 0)
 				(effects
 					(font
 						(size 1.27 1.27)
 					)
 				)
 			)
-			(property "Value" "Jumper_2_Open"
-				(at 0 -2.286 0)
+			(property "Value" "SolderJumper_2_Open"
+				(at 0 -2.54 0)
 				(effects
 					(font
 						(size 1.27 1.27)
@@ -389,7 +389,7 @@
 					(hide yes)
 				)
 			)
-			(property "Description" "Jumper, 2-pole, open"
+			(property "Description" "Solder Jumper, 2-pole, open"
 				(at 0 0 0)
 				(effects
 					(font
@@ -398,7 +398,7 @@
 					(hide yes)
 				)
 			)
-			(property "ki_keywords" "Jumper SPST"
+			(property "ki_keywords" "solder jumper SPST"
 				(at 0 0 0)
 				(effects
 					(font
@@ -407,7 +407,7 @@
 					(hide yes)
 				)
 			)
-			(property "ki_fp_filters" "Jumper* TestPoint*2Pads* TestPoint*Bridge*"
+			(property "ki_fp_filters" "SolderJumper*Open*"
 				(at 0 0 0)
 				(effects
 					(font
@@ -416,10 +416,11 @@
 					(hide yes)
 				)
 			)
-			(symbol "Jumper_2_Open_0_0"
-				(circle
-					(center -2.032 0)
-					(radius 0.508)
+			(symbol "SolderJumper_2_Open_0_1"
+				(polyline
+					(pts
+						(xy -0.254 1.016) (xy -0.254 -1.016)
+					)
 					(stroke
 						(width 0)
 						(type default)
@@ -428,23 +429,58 @@
 						(type none)
 					)
 				)
-				(circle
-					(center 2.032 0)
-					(radius 0.508)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-			)
-			(symbol "Jumper_2_Open_0_1"
 				(arc
-					(start -1.524 1.27)
-					(mid 0 1.778)
-					(end 1.524 1.27)
+					(start -0.254 -1.016)
+					(mid -1.2656 0)
+					(end -0.254 1.016)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(arc
+					(start -0.254 -1.016)
+					(mid -1.2656 0)
+					(end -0.254 1.016)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(arc
+					(start 0.254 1.016)
+					(mid 1.2656 0)
+					(end 0.254 -1.016)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(arc
+					(start 0.254 1.016)
+					(mid 1.2656 0)
+					(end 0.254 -1.016)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type outline)
+					)
+				)
+				(polyline
+					(pts
+						(xy 0.254 1.016) (xy 0.254 -1.016)
+					)
 					(stroke
 						(width 0)
 						(type default)
@@ -454,9 +490,9 @@
 					)
 				)
 			)
-			(symbol "Jumper_2_Open_1_1"
+			(symbol "SolderJumper_2_Open_1_1"
 				(pin passive line
-					(at -5.08 0 0)
+					(at -3.81 0 0)
 					(length 2.54)
 					(name "A"
 						(effects
@@ -474,7 +510,7 @@
 					)
 				)
 				(pin passive line
-					(at 5.08 0 180)
+					(at 3.81 0 180)
 					(length 2.54)
 					(name "B"
 						(effects
@@ -494,7 +530,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "LED:WS2812B"
+		(symbol "LED:SK6812"
 			(pin_names
 				(offset 0.254)
 			)
@@ -510,7 +546,7 @@
 					(justify right bottom)
 				)
 			)
-			(property "Value" "WS2812B"
+			(property "Value" "SK6812"
 				(at 1.27 -5.715 0)
 				(effects
 					(font
@@ -519,7 +555,7 @@
 					(justify left top)
 				)
 			)
-			(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+			(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 				(at 1.27 -7.62 0)
 				(effects
 					(font
@@ -529,7 +565,7 @@
 					(hide yes)
 				)
 			)
-			(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+			(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 				(at 2.54 -9.525 0)
 				(effects
 					(font
@@ -557,7 +593,7 @@
 					(hide yes)
 				)
 			)
-			(property "ki_fp_filters" "LED*WS2812*PLCC*5.0x5.0mm*P3.2mm*"
+			(property "ki_fp_filters" "LED*SK6812*PLCC*5.0x5.0mm*P3.2mm*"
 				(at 0 0 0)
 				(effects
 					(font
@@ -566,7 +602,7 @@
 					(hide yes)
 				)
 			)
-			(symbol "WS2812B_0_0"
+			(symbol "SK6812_0_0"
 				(text "RGB"
 					(at 2.286 -4.191 0)
 					(effects
@@ -576,7 +612,7 @@
 					)
 				)
 			)
-			(symbol "WS2812B_0_1"
+			(symbol "SK6812_0_1"
 				(polyline
 					(pts
 						(xy 1.27 -2.54) (xy 1.778 -2.54)
@@ -673,7 +709,7 @@
 					)
 				)
 			)
-			(symbol "WS2812B_1_1"
+			(symbol "SK6812_1_1"
 				(pin input line
 					(at -7.62 0 0)
 					(length 2.54)
@@ -684,7 +720,7 @@
 							)
 						)
 					)
-					(number "4"
+					(number "2"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -702,7 +738,7 @@
 							)
 						)
 					)
-					(number "1"
+					(number "3"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -720,7 +756,7 @@
 							)
 						)
 					)
-					(number "3"
+					(number "1"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -738,7 +774,7 @@
 							)
 						)
 					)
-					(number "2"
+					(number "4"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -1193,6 +1229,16 @@
 	)
 	(wire
 		(pts
+			(xy 163.83 121.92) (xy 163.83 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3d95c1a9-ee84-4b1f-a732-57c6aaf358ab")
+	)
+	(wire
+		(pts
 			(xy 157.48 55.88) (xy 166.37 55.88)
 		)
 		(stroke
@@ -1220,6 +1266,16 @@
 			(type default)
 		)
 		(uuid "56bb81f6-1b64-4f30-9a2e-f2f155ad3289")
+	)
+	(wire
+		(pts
+			(xy 163.83 130.81) (xy 163.83 132.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "58df6dd1-d539-4a89-9559-d415dc25c560")
 	)
 	(wire
 		(pts
@@ -1283,6 +1339,16 @@
 	)
 	(wire
 		(pts
+			(xy 184.15 121.92) (xy 184.15 123.19)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7e953286-1d6c-4a86-bc79-4d930ba178ea")
+	)
+	(wire
+		(pts
 			(xy 130.81 57.15) (xy 130.81 62.23)
 		)
 		(stroke
@@ -1290,6 +1356,16 @@
 			(type default)
 		)
 		(uuid "80582a00-c039-434f-9ed1-49685307b83e")
+	)
+	(wire
+		(pts
+			(xy 184.15 130.81) (xy 184.15 132.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "856dc6cf-e184-403c-a752-07d74a08ec24")
 	)
 	(wire
 		(pts
@@ -1952,7 +2028,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 118.11 92.71 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -1962,22 +2038,22 @@
 		(fields_autoplaced yes)
 		(uuid "14e2611d-5fa0-4d5e-be0b-3a7486eeb9af")
 		(property "Reference" "D14"
-			(at 129.54 86.2898 0)
+			(at 128.27 86.2898 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 129.54 88.8298 0)
+		(property "Value" "SK6812"
+			(at 128.27 88.8298 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 119.38 100.33 0)
 			(effects
 				(font
@@ -1987,7 +2063,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 120.65 102.235 0)
 			(effects
 				(font
@@ -2095,7 +2171,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 90.17 100.33 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2105,22 +2181,22 @@
 		(fields_autoplaced yes)
 		(uuid "260ffb50-22d3-4dd6-875c-54eedee44699")
 		(property "Reference" "D10"
-			(at 101.6 94.8846 90)
+			(at 100.33 94.8846 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 101.6 97.4246 90)
+		(property "Value" "SK6812"
+			(at 100.33 97.4246 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 97.79 99.06 0)
 			(effects
 				(font
@@ -2130,7 +2206,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 99.695 97.79 0)
 			(effects
 				(font
@@ -2374,7 +2450,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 118.11 57.15 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2384,22 +2460,22 @@
 		(fields_autoplaced yes)
 		(uuid "33fcb09a-d3b8-4403-98aa-3707371e8ece")
 		(property "Reference" "D2"
-			(at 129.54 50.7298 0)
+			(at 128.27 50.7298 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 129.54 53.2698 0)
+		(property "Value" "SK6812"
+			(at 128.27 53.2698 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 119.38 64.77 0)
 			(effects
 				(font
@@ -2409,7 +2485,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 120.65 66.675 0)
 			(effects
 				(font
@@ -2450,7 +2526,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 102.87 57.15 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2460,22 +2536,22 @@
 		(fields_autoplaced yes)
 		(uuid "3827b91e-6e64-476e-a0e2-d079736b3a8b")
 		(property "Reference" "D1"
-			(at 114.3 50.7298 0)
+			(at 113.03 50.7298 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 114.3 53.2698 0)
+		(property "Value" "SK6812"
+			(at 113.03 53.2698 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 104.14 64.77 0)
 			(effects
 				(font
@@ -2485,7 +2561,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 105.41 66.675 0)
 			(effects
 				(font
@@ -2526,7 +2602,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 90.17 115.57 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2536,22 +2612,22 @@
 		(fields_autoplaced yes)
 		(uuid "3ee8ae16-19c2-4aba-8f92-9e0259a58984")
 		(property "Reference" "D9"
-			(at 101.6 110.1246 90)
+			(at 100.33 110.1246 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 101.6 112.6646 90)
+		(property "Value" "SK6812"
+			(at 100.33 112.6646 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 97.79 114.3 0)
 			(effects
 				(font
@@ -2561,7 +2637,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 99.695 113.03 0)
 			(effects
 				(font
@@ -2602,7 +2678,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 130.81 69.85 270)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2612,22 +2688,22 @@
 		(fields_autoplaced yes)
 		(uuid "4814b503-209e-4c86-a7cd-ea8c10905aa8")
 		(property "Reference" "D3"
-			(at 142.24 63.4298 90)
+			(at 140.97 63.4298 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 142.24 65.9698 90)
+		(property "Value" "SK6812"
+			(at 140.97 65.9698 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 123.19 71.12 0)
 			(effects
 				(font
@@ -2637,7 +2713,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 121.285 72.39 0)
 			(effects
 				(font
@@ -2744,7 +2820,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 102.87 128.27 0)
 		(mirror y)
 		(unit 1)
@@ -2755,22 +2831,22 @@
 		(fields_autoplaced yes)
 		(uuid "51f6ea7f-3b0b-4081-a025-8a45f9167be4")
 		(property "Reference" "D8"
-			(at 114.3 121.8498 0)
+			(at 113.03 121.8498 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 114.3 124.3898 0)
+		(property "Value" "SK6812"
+			(at 113.03 124.3898 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 101.6 135.89 0)
 			(effects
 				(font
@@ -2780,7 +2856,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 100.33 137.795 0)
 			(effects
 				(font
@@ -2821,7 +2897,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 118.11 128.27 0)
 		(mirror y)
 		(unit 1)
@@ -2832,22 +2908,22 @@
 		(fields_autoplaced yes)
 		(uuid "533e59f9-f001-4b74-90d7-fbe25aa4d844")
 		(property "Reference" "D7"
-			(at 129.54 121.8498 0)
+			(at 128.27 121.8498 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 129.54 124.3898 0)
+		(property "Value" "SK6812"
+			(at 128.27 124.3898 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 116.84 135.89 0)
 			(effects
 				(font
@@ -2857,7 +2933,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 115.57 137.795 0)
 			(effects
 				(font
@@ -2898,7 +2974,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 102.87 92.71 0)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2908,22 +2984,22 @@
 		(fields_autoplaced yes)
 		(uuid "5739e048-bdc1-4be5-8ad3-45837c314dd0")
 		(property "Reference" "D13"
-			(at 114.3 86.2898 0)
+			(at 113.03 86.2898 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 114.3 88.8298 0)
+		(property "Value" "SK6812"
+			(at 113.03 88.8298 0)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 104.14 100.33 0)
 			(effects
 				(font
@@ -2933,7 +3009,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 105.41 102.235 0)
 			(effects
 				(font
@@ -2974,7 +3050,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 130.81 100.33 270)
 		(unit 1)
 		(exclude_from_sim no)
@@ -2984,22 +3060,22 @@
 		(fields_autoplaced yes)
 		(uuid "575b2770-99e5-40a4-878d-f73b55e0f3cf")
 		(property "Reference" "D5"
-			(at 142.24 93.9098 90)
+			(at 140.97 93.9098 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 142.24 96.4498 90)
+		(property "Value" "SK6812"
+			(at 140.97 96.4498 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 123.19 101.6 0)
 			(effects
 				(font
@@ -3009,7 +3085,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 121.285 102.87 0)
 			(effects
 				(font
@@ -3250,7 +3326,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 130.81 115.57 270)
 		(unit 1)
 		(exclude_from_sim no)
@@ -3260,22 +3336,22 @@
 		(fields_autoplaced yes)
 		(uuid "76104db1-1643-42b2-80cb-561144bb2d41")
 		(property "Reference" "D6"
-			(at 142.24 109.1498 90)
+			(at 140.97 109.1498 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 142.24 111.6898 90)
+		(property "Value" "SK6812"
+			(at 140.97 111.6898 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 123.19 116.84 0)
 			(effects
 				(font
@@ -3285,7 +3361,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 121.285 118.11 0)
 			(effects
 				(font
@@ -4200,12 +4276,12 @@
 		)
 	)
 	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
+		(lib_id "Jumper:SolderJumper_2_Open")
 		(at 163.83 127 90)
 		(mirror x)
 		(unit 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(dnp no)
 		(uuid "afc63ede-739a-4c74-8003-3eb16a8cccf5")
@@ -4245,7 +4321,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Jumper, 2-pole, open"
+		(property "Description" "Solder Jumper, 2-pole, open"
 			(at 163.83 127 0)
 			(effects
 				(font
@@ -4538,7 +4614,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 90.17 85.09 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -4548,22 +4624,22 @@
 		(fields_autoplaced yes)
 		(uuid "b367ae09-862b-4ed5-bb8c-6e3447d3d970")
 		(property "Reference" "D11"
-			(at 101.6 79.6446 90)
+			(at 100.33 79.6446 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 101.6 82.1846 90)
+		(property "Value" "SK6812"
+			(at 100.33 82.1846 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 97.79 83.82 0)
 			(effects
 				(font
@@ -4573,7 +4649,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 99.695 82.55 0)
 			(effects
 				(font
@@ -5013,7 +5089,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 130.81 85.09 270)
 		(unit 1)
 		(exclude_from_sim no)
@@ -5023,22 +5099,22 @@
 		(fields_autoplaced yes)
 		(uuid "cb22c662-25d3-49aa-9242-eecc6517d41e")
 		(property "Reference" "D4"
-			(at 142.24 78.6698 90)
+			(at 140.97 78.6698 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 142.24 81.2098 90)
+		(property "Value" "SK6812"
+			(at 140.97 81.2098 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 123.19 86.36 0)
 			(effects
 				(font
@@ -5048,7 +5124,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 121.285 87.63 0)
 			(effects
 				(font
@@ -5225,7 +5301,7 @@
 		)
 	)
 	(symbol
-		(lib_id "LED:WS2812B")
+		(lib_id "LED:SK6812")
 		(at 90.17 69.85 90)
 		(unit 1)
 		(exclude_from_sim no)
@@ -5235,22 +5311,22 @@
 		(fields_autoplaced yes)
 		(uuid "d2b7ca8a-6e68-4257-9894-4d8d02166ce9")
 		(property "Reference" "D12"
-			(at 101.6 64.4046 90)
+			(at 100.33 64.4046 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Value" "WS2812B"
-			(at 101.6 66.9446 90)
+		(property "Value" "SK6812"
+			(at 100.33 66.9446 90)
 			(effects
 				(font
 					(size 1.27 1.27)
 				)
 			)
 		)
-		(property "Footprint" "LED_SMD:LED_WS2812B_PLCC4_5.0x5.0mm_P3.2mm"
+		(property "Footprint" "LED_SMD:LED_SK6812_PLCC4_5.0x5.0mm_P3.2mm"
 			(at 97.79 68.58 0)
 			(effects
 				(font
@@ -5260,7 +5336,7 @@
 				(hide yes)
 			)
 		)
-		(property "Datasheet" "https://cdn-shop.adafruit.com/datasheets/WS2812B.pdf"
+		(property "Datasheet" "https://cdn-shop.adafruit.com/product-files/1138/SK6812+LED+datasheet+.pdf"
 			(at 99.695 67.31 0)
 			(effects
 				(font
@@ -5507,12 +5583,12 @@
 		)
 	)
 	(symbol
-		(lib_id "Jumper:Jumper_2_Open")
+		(lib_id "Jumper:SolderJumper_2_Open")
 		(at 184.15 127 90)
 		(mirror x)
 		(unit 1)
 		(exclude_from_sim no)
-		(in_bom yes)
+		(in_bom no)
 		(on_board yes)
 		(dnp no)
 		(uuid "e1ad5fe0-6ad9-4f84-91b2-1a732ed95455")
@@ -5552,7 +5628,7 @@
 				(hide yes)
 			)
 		)
-		(property "Description" "Jumper, 2-pole, open"
+		(property "Description" "Solder Jumper, 2-pole, open"
 			(at 184.15 127 0)
 			(effects
 				(font

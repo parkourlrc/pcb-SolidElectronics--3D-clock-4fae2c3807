@@ -60,7 +60,71 @@
       ],
       "drc_exclusions": [
         [
-          "unconnected_items|110000000|83810000|F.Cu|4|bdb2cfa9-890e-4543-82c3-e8db1b835349|060807b6-e4a2-4b24-83d0-daffd9f86974",
+          "copper_edge_clearance|130000000|76190000|3eb28ed2-7c8b-4011-9c26-1634b1d9f031|a8fa94dc-91e4-40f9-9881-e6761d00ea2a",
+          ""
+        ],
+        [
+          "copper_edge_clearance|130000000|78730000|3eb28ed2-7c8b-4011-9c26-1634b1d9f031|b48efe68-2d9a-4757-a52e-4920b01b823c",
+          ""
+        ],
+        [
+          "copper_edge_clearance|130000000|81270000|3eb28ed2-7c8b-4011-9c26-1634b1d9f031|6eea0a15-b100-4388-8471-a8e7c75434dc",
+          ""
+        ],
+        [
+          "copper_edge_clearance|130000000|83810000|3eb28ed2-7c8b-4011-9c26-1634b1d9f031|3be86293-151f-4b12-90b8-ab9892863521",
+          ""
+        ],
+        [
+          "copper_edge_clearance|140000000|76190000|7204e692-9bcb-4e0a-91e8-be39e3d5ddb9|1141564d-a6bd-45ac-b5bf-236873532c46",
+          ""
+        ],
+        [
+          "copper_edge_clearance|140000000|78730000|7204e692-9bcb-4e0a-91e8-be39e3d5ddb9|0d2b1acb-29ff-4c67-bb4d-0526fd194799",
+          ""
+        ],
+        [
+          "copper_edge_clearance|140000000|81270000|7204e692-9bcb-4e0a-91e8-be39e3d5ddb9|6d424fe3-4700-4a6a-9830-09aa9baa0667",
+          ""
+        ],
+        [
+          "copper_edge_clearance|140000000|83810000|7204e692-9bcb-4e0a-91e8-be39e3d5ddb9|852500e5-b8df-4911-b17b-bcfd2953099c",
+          ""
+        ],
+        [
+          "copper_edge_clearance|208000000|76190000|c5446fb6-9f3e-46e8-9f33-a93cea1ce45e|7efc1db4-30a0-4fc7-9e76-441768d47d56",
+          ""
+        ],
+        [
+          "copper_edge_clearance|208000000|78730000|c5446fb6-9f3e-46e8-9f33-a93cea1ce45e|99468f6a-468d-42dd-a368-a67e8fb0d7ea",
+          ""
+        ],
+        [
+          "copper_edge_clearance|208000000|81270000|c5446fb6-9f3e-46e8-9f33-a93cea1ce45e|0e690385-8e0c-43e3-9aaa-bf273c6879c4",
+          ""
+        ],
+        [
+          "copper_edge_clearance|208000000|83810000|c5446fb6-9f3e-46e8-9f33-a93cea1ce45e|d8c17b98-183b-4750-9c00-ad582de25c88",
+          ""
+        ],
+        [
+          "copper_edge_clearance|94000000|76000000|f7787721-a3f3-45a7-a8d4-5c84f57962d2|0ed1788d-f8e3-4953-baa1-e9cb9fd26f1b",
+          ""
+        ],
+        [
+          "copper_edge_clearance|94000000|78540000|f7787721-a3f3-45a7-a8d4-5c84f57962d2|d44af8e5-11f6-4610-b1e9-06cd01fe555a",
+          ""
+        ],
+        [
+          "copper_edge_clearance|94000000|81080000|f7787721-a3f3-45a7-a8d4-5c84f57962d2|4c4f7479-a020-4146-a38a-50fd25468c01",
+          ""
+        ],
+        [
+          "copper_edge_clearance|94000000|83620000|f7787721-a3f3-45a7-a8d4-5c84f57962d2|820b31c2-f8d2-4cea-8f56-d0486f7dfb20",
+          ""
+        ],
+        [
+          "unconnected_items|141000000|83810000|F.Cu|4|852500e5-b8df-4911-b17b-bcfd2953099c|70200afb-2fcc-4684-9f40-b9d605e1a9c4",
           ""
         ]
       ],
@@ -507,10 +571,10 @@
       "gencad": "",
       "idf": "",
       "netlist": "",
-      "plot": "controller_v1",
+      "plot": "controller_v2/",
       "pos_files": "",
       "specctra_dsn": "",
-      "step": "3D clock digit.step",
+      "step": "3D clock digit v2 snap-right.step",
       "svg": "",
       "vrml": ""
     },
