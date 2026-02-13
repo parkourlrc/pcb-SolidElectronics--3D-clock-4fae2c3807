@@ -28,21 +28,27 @@ void setupWiFiManager();
 void wifimanager_read_config();
 void wifimanager_save_config();
 void timeSyncCallback(bool from_sntp);
-uint32_t getRandomColor();
+uint32_t getRandomColor(int palette);
 uint32_t hexToWRGB(String hexColor);
+void setDigit(int digitPosition, int number, uint32_t color);
+void setColon(bool on, uint32_t color);
 
 // Colors in WRGB format
-#define COLOR_RED     0x00FF0000
-#define COLOR_GREEN   0x0000FF00
-#define COLOR_BLUE    0x000000FF
-#define COLOR_YELLOW  0x00FFFF00
-#define COLOR_MAGENTA 0x00FF00FF
-#define COLOR_CYAN    0x0000FFFF
-#define COLOR_ORANGE  0x00FF8000
-#define COLOR_PURPLE  0x008000FF
-#define COLOR_PINK    0x00FF0080
-#define COLOR_LTGREEN 0x0000FF80
-#define COLOR_WHITE   0xFF000000
+// Adjusted to have a normalized luminance (Luminance = 0.299*R + 0.587*G + 0.114*B)
+#define COLOR_RED     0x00FF0000  // Baseline
+#define COLOR_GREEN   0x0000B300
+#define COLOR_BLUE    0x500000FF
+#define COLOR_YELLOW  0x00CCCC00
+#define COLOR_MAGENTA 0x30FF00FF
+#define COLOR_CYAN    0x0000CCCC
+#define COLOR_ORANGE  0x00FF6000
+#define COLOR_PURPLE  0x509000FF
+#define COLOR_PINK    0x00FF0060
+#define COLOR_LTGREEN 0x0000FF60
+#define COLOR_WHITE   0x80000000
+
+// Number of color palettes available (defined in getRandomColor)
+#define NUM_PALETTES 2
 
 // "proleptic format" timezone spec for small systems without a TZ database
 #define TIMEZONE "EST5EDT,M3.2.0,M11.1.0"
@@ -53,16 +59,16 @@ uint32_t hexToWRGB(String hexColor);
 #define COLON_PIXELS 2
 #define NUM_LEDS COLON_PIXELS + (7 * PIXELS_PER_SEGMENT * DIGITS)
 #define DATA_PIN D2 // GPIO4
+#define LDR_PIN A0
 #define wifi_wait 10  // Time to wait in seconds for WiFi config portal
 
-// Light sensor config
-#define LDR_PIN A0
+// Light sensor config - defaults
+#define LDR_UPDATE_INTERVAL 200
+#define LDR_SAMPLES 10
 #define MIN_BRIGHTNESS 2
 #define MAX_BRIGHTNESS 128
-#define LDR_MIN_INPUT 0
-#define LDR_MAX_INPUT 800
-#define LDR_SAMPLES 10
-#define LDR_UPDATE_INTERVAL 200
+#define LDR_MIN 0
+#define LDR_MAX 800
 
 // Global variables
 Adafruit_NeoPixel pixels(NUM_LEDS, DATA_PIN, NEO_GRBW + NEO_KHZ800);
@@ -85,6 +91,12 @@ bool mode_blink = true;
 bool mode_12h_zeros = false;
 uint32_t default_color = COLOR_PURPLE;  // Default static color
 int color_change_interval = 6; // seconds
+int ldr_min_value = LDR_MIN;
+int ldr_max_value = LDR_MAX;
+int bright_min = MIN_BRIGHTNESS;
+int bright_max = MAX_BRIGHTNESS;
+uint16_t current_ldr_reading = 0;
+int selected_palette = 0;
 
 
 // ---------------------------------------- Ambient Light Functions ----------------------------------------
@@ -101,12 +113,15 @@ uint8_t getAutoBrightness() {
   
   uint16_t avgValue = total / LDR_SAMPLES;
   
+  // Store raw value into global for web display
+  current_ldr_reading = avgValue;
+  
   // ESP8266 ADC is 10-bit (0-1023)
   // Map the ADC value to brightness range
   // Lower light = lower ADC value = lower brightness
   // Higher light = higher ADC value = higher brightness
-  avgValue = constrain(avgValue, LDR_MIN_INPUT, LDR_MAX_INPUT);
-  uint8_t brightness = map(avgValue, LDR_MIN_INPUT, LDR_MAX_INPUT, MIN_BRIGHTNESS, MAX_BRIGHTNESS);
+  avgValue = constrain(avgValue, ldr_min_value, ldr_max_value);
+  uint8_t brightness = map(avgValue, ldr_min_value, ldr_max_value, bright_min, bright_max);
   
   // Optional: Add some smoothing to prevent flickering
   static uint8_t lastBrightness = brightness;
@@ -149,12 +164,15 @@ void setupWebServer() {
     html += "<style>body{font-family:Arial;margin:20px;}";
     html += "label{display:block;margin:10px 0;}";
     html += "input[type=checkbox]{width:20px;height:20px;}";
+    html += "input[type=number]{width:80px;padding:5px;}";
     html += "button{padding:10px 20px;margin-top:20px;}";
       html += "#picker-container{margin:20px 0;}";
+    html += ".ldr-section{border:1px solid #ccc;padding:15px;margin:20px 0;background:#f9f9f9;}";
+    html += ".ldr-reading{font-size:20px;font-weight:bold;color:#0066cc;margin:10px 0;}";
     html += "</style></head><body>";
 
     html += "<h1>Clock Settings</h1>";
-    html += "<form action='/save' method='POST'>";
+    html += "<form action='/save' method='POST'>";   
     // Checkboxes
     html += "<label><input type='checkbox' name='mode_24h' " + String(mode_24h ? "checked" : "") + "> 24-hour mode</label>";
     html += "<label><input type='checkbox' name='mode_12h_zeros' " + String(mode_12h_zeros ? "checked" : "") + "> Show leading zeros in 12-hour mode</label>";
@@ -168,10 +186,29 @@ void setupWebServer() {
     html += "<br>NTP Server 1: <input type='text' name='ntp1' value='" + String(ntp_server1) + "'><br>";
     html += "NTP Server 2: <input type='text' name='ntp2' value='" + String(ntp_server2) + "'><br>";
     html += "NTP Server 3: <input type='text' name='ntp3' value='" + String(ntp_server3) + "'><br>";
+    // Color palette options
+    html += "<br><label>Color palette for random colors mode</label>";
+    for (int i = 0; i < NUM_PALETTES; i++) {
+      html += "<div class='palette-option'>";
+      html += "<input type='radio' name='color_palette' value='" + String(i) + "' ";
+      if (i == selected_palette) html += "checked";
+      html += "> " + String(i + 1);  // Display as 1, 2, 3, etc.
+      html += "</div>";
+    }
     // Color picker
       html += "<div id='picker-container'></div>";
       html += "<input type='hidden' name='default_color' id='colorValue' value='" + String(rgbHex) + "'>";
-    
+    // LDR Calibration Section
+    html += "<div class='ldr-section'>";
+    html += "<h3>Light Sensor Calibration</h3>";
+    html += "<div class='ldr-reading'>Current LDR Reading: <span id='ldr-current'>--</span></div>";
+    html += "<p><i>These should represent the values observed in the darkest and brightest ambient light levels.</i></p>";
+    html += "<label>Minimum LDR Value (darkest): <input type='number' name='ldr_min' value='" + String(ldr_min_value) + "' min='0' max='1023'></label>";
+    html += "<label>Maximum LDR Value (brightest): <input type='number' name='ldr_max' value='" + String(ldr_max_value) + "' min='0' max='1023'></label>";
+    html += "<label>Minimum LED brightness: <input type='number' name='bright_min' value='" + String(bright_min) + "' min='0' max='255'></label>";
+    html += "<label>Maximum LED brightness: <input type='number' name='bright_max' value='" + String(bright_max) + "' min='0' max='255'></label>";
+    html += "</div>";
+
     // Save/restart buttons
     html += "<button type='submit'>Save Settings</button>";
     html += "</form>";
@@ -227,9 +264,27 @@ void setupWebServer() {
     html += "});";
     html += "</script>";
 
+    // Auto-update LDR reading
+    html += "<script>";
+    html += "function updateLDR() {";
+    html += "  fetch('/ldr_reading')";
+    html += "    .then(response => response.text())";
+    html += "    .then(data => {";
+    html += "      document.getElementById('ldr-current').textContent = data;";
+    html += "    });";
+    html += "}";
+    html += "updateLDR();";  // Initial update
+    html += "setInterval(updateLDR, 1000);";  // Update every second
+    html += "</script>";
+
     html += "</body></html>";
     
     webserver.send(200, "text/html", html);
+  });
+
+  // New endpoint to get current LDR reading
+  webserver.on("/ldr_reading", HTTP_GET, []() {
+    webserver.send(200, "text/plain", String(current_ldr_reading));
   });
 
   webserver.on("/save", HTTP_POST, []() {
@@ -244,6 +299,31 @@ void setupWebServer() {
       color_change_interval = webserver.arg("color_change_interval").toInt();
       if (color_change_interval < 1) color_change_interval = 1;
       if (color_change_interval > 300) color_change_interval = 300;
+    }
+    if (webserver.hasArg("ldr_min")) {
+      ldr_min_value = webserver.arg("ldr_min").toInt();
+      if (ldr_min_value < 0) ldr_min_value = 0;
+      if (ldr_min_value > 1023) ldr_min_value = 1023;
+    }
+    if (webserver.hasArg("ldr_max")) {
+      ldr_max_value = webserver.arg("ldr_max").toInt();
+      if (ldr_max_value < 0) ldr_max_value = 0;
+      if (ldr_max_value > 1023) ldr_max_value = 1023;
+    }
+    if (webserver.hasArg("bright_min")) {
+      bright_min = webserver.arg("bright_min").toInt();
+      if (bright_min < 0) bright_min = 0;
+      if (bright_min > 255) bright_min = 255;
+    }
+    if (webserver.hasArg("bright_max")) {
+      bright_max = webserver.arg("bright_max").toInt();
+      if (bright_max < 0) bright_max = 0;
+      if (bright_max > 255) bright_max = 255;
+    }
+    if (webserver.hasArg("color_palette")) {
+      selected_palette = webserver.arg("color_palette").toInt();
+      if (selected_palette < 0) selected_palette = 0;
+      if (selected_palette >= NUM_PALETTES) selected_palette = NUM_PALETTES - 1;
     }
 
     // Read text inputs
@@ -271,7 +351,7 @@ void setupWebServer() {
 
     String html = "<!DOCTYPE html><html><body>";
     html += "<h2>Settings saved!</h2>";
-    html += "Default color: " + String(colorStr) + "<br>";
+    html += "Default WRGB color: " + String(colorStr) + "<br>";
     html += "<a href='/'>Back to settings</a>";
     html += "</body></html>";
     webserver.send(200, "text/html", html);
@@ -363,6 +443,21 @@ void wifimanager_read_config() {
           if (!doc["color_change_interval"].isNull()) {
             color_change_interval = doc["color_change_interval"];
           }
+          if (!doc["ldr_min_value"].isNull()) {
+            ldr_min_value = doc["ldr_min_value"];
+          }
+          if (!doc["ldr_max_value"].isNull()) {
+            ldr_max_value = doc["ldr_max_value"];
+          }
+          if (!doc["bright_min"].isNull()) {
+            bright_min = doc["bright_min"];
+          }
+          if (!doc["bright_max"].isNull()) {
+            bright_max = doc["bright_max"];
+          }
+          if (!doc["color_palette"].isNull()) {
+            selected_palette = doc["color_palette"];
+          }
         }
         configFile.close();
       }
@@ -386,6 +481,11 @@ void wifimanager_save_config() {
     docnew["mode_12h_zeros"] = mode_12h_zeros;
     docnew["default_color"] = default_color;
     docnew["color_change_interval"] = color_change_interval;
+    docnew["ldr_min_value"] = ldr_min_value;
+    docnew["ldr_max_value"] = ldr_max_value;
+    docnew["bright_min"] = bright_min;
+    docnew["bright_max"] = bright_max;
+    docnew["color_palette"] = selected_palette;
 
     File configFile = LittleFS.open("/config.json", "w");
     if (!configFile) {
@@ -479,13 +579,26 @@ void setupOTA() {
     if (now - lastUpdate > 100) {
       lastUpdate = now;
       
-      // Note: NUM_LEDS needs to be in brackets so it's evaluated properly.
+      /*
+      // Light up each LED sequentially
       int numLit = (progress * (NUM_LEDS)) / total;
       pixels.clear();
       for (int i = 0; i < numLit; i++) {
         pixels.fill(COLOR_GREEN, 0, numLit);
+      }*/
+
+      // Show percentage
+      int percent = (progress * 100) / total;
+      pixels.clear();
+      if (percent < 99) {
+        setDigit(DIGITS-2, (percent / 10), COLOR_GREEN);
+        setDigit(DIGITS-1, (percent % 10), COLOR_GREEN);
+      } else {
+        setColon(true, COLOR_GREEN);
       }
+
       pixels.show();
+      
     }
   });
 
@@ -653,7 +766,7 @@ void setColon(bool on) {
 void pickNewColors() {
   for (int i=0; i < 1+DIGITS; i++) {
     if (mode_random_colors) {
-      digitColors[i] = getRandomColor();
+      digitColors[i] = getRandomColor(selected_palette);
     } else {
       digitColors[i] = default_color;
     }
@@ -757,35 +870,45 @@ void printTime() {
 }
 
 // Choose one of several random colors
-uint32_t getRandomColor() {
-  static const uint32_t colors[] = {
-    // These names are defined at the top of this file.
-    /*
-    COLOR_RED,
-    COLOR_GREEN,
-    COLOR_BLUE,
-    COLOR_YELLOW,
-    COLOR_MAGENTA,
-    COLOR_CYAN,
-    COLOR_ORANGE,
-    COLOR_PURPLE,
-    COLOR_PINK,
-    COLOR_LTGREEN,
-    COLOR_WHITE
-    */
+uint32_t getRandomColor(int palette_selector) {
+  const uint32_t* colors;
+  uint8_t numColors;
 
-    // Custom colors
-    0x0000ffff, // cyan
-    0x00ff66ff, // pink
-    0x00b366ff, // purple
-    0x008533ff, // midnight purple
-    0x009966ff, // twilight
-    0x00ff4d88, // ruby pink
-    0x003377ff, // cornflower
-    0x00ffb3ff  // very light
-  };
-  
-  const uint8_t numColors = sizeof(colors) / sizeof(colors[0]);
+  switch (palette_selector) {
+    case 1:
+      static const uint32_t color_palette1[] = {
+        // Custom color set 1
+        0x0000ffff, // cyan
+        0x00ff66ff, // pink
+        0x00b366ff, // purple
+        0x008533ff, // midnight purple
+        0x009966ff, // twilight
+        0x00ff4d88, // ruby pink
+        0x003377ff, // cornflower
+        0x00ffb3ff  // very light
+      };
+      colors = color_palette1;
+      numColors = sizeof(color_palette1) / sizeof(color_palette1[0]);
+      break;
+    default:
+      static const uint32_t color_palette0[] = {
+        // These names are defined at the top of this file.
+        COLOR_RED,
+        COLOR_GREEN,
+        COLOR_BLUE,
+        COLOR_YELLOW,
+        COLOR_MAGENTA,
+        COLOR_CYAN,
+        COLOR_ORANGE,
+        COLOR_PURPLE,
+        COLOR_PINK,
+        COLOR_LTGREEN,
+        COLOR_WHITE
+      };
+      colors = color_palette0;
+      numColors = sizeof(color_palette0) / sizeof(color_palette0[0]);
+      break;
+  }
   return colors[random(numColors)];
 }
 
@@ -856,7 +979,7 @@ void loop() {
       displayWait();
     }
   } else {
-    if (currentMillis - lastUpdate >= 500) {
+    if (currentMillis - lastUpdate >= 250) {
       lastUpdate = currentMillis;
     
       // Handle color changes
@@ -868,7 +991,7 @@ void loop() {
       bool intervalElapsed;
       // Special handling to align color changes with minute rollover if interval is a divisor of 60
       if (color_change_interval % 60 == 0) {
-        intervalElapsed = (currentSecond = 0);
+        intervalElapsed = (currentSecond == 0);
       } else {
         intervalElapsed = (lastColorChangeSecond == -1) ||
                           ((currentSecond - lastColorChangeSecond + 60) % 60 >= color_change_interval);
@@ -883,6 +1006,7 @@ void loop() {
         color_needs_update = false;
       }
 
+      // And finally, display the time
       displayTime();  
     }
   }
