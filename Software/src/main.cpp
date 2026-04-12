@@ -78,7 +78,7 @@ ESP8266WebServer webserver(80);
 char deviceName[40];
 static bool ntp_sync_complete;
 static uint32_t digitColors[1+DIGITS];
-bool color_needs_update = false;
+bool color_needs_update = true;
 
 // WiFi Manager Config Settings
 bool shouldSaveConfig = false;
@@ -536,8 +536,15 @@ void setupWiFiManager() {
 
   // Connect or start AP
   WiFi.hostname(deviceName);
-  wifiManager.autoConnect(deviceName);
-  Serial.println("WiFi Connected.");
+
+  // If autoConnect fails (no wifi and no config portal action), we need to reboot.
+  if (!wifiManager.autoConnect(deviceName)) {
+    Serial.println("WiFi config portal timed out — rebooting.");
+    delay(1000);
+    ESP.restart();
+  } else {
+    Serial.println("WiFi Connected.");
+  }
 
   // Save config
   wifimanager_save_config();
